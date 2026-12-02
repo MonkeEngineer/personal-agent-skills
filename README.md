@@ -1,4 +1,4 @@
-# personal-agent-skills
+# Personal Agent Skills
 
 A collection of personal agent skills
 
@@ -54,3 +54,8 @@ npx skills add MonkeEngineer/personal-agent-skills
 1. Create `skills/<skill-name>/SKILL.md` with `name` (matching the folder) and `description`.
 2. Add the folder to the `skills` list in `.claude-plugin/marketplace.json`.
 3. Add a row to the table above.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE): you can use, copy, modify
+and distribute it freely, as long as you keep the copyright and license notice.
