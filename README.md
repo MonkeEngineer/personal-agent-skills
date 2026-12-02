@@ -1,0 +1,56 @@
+# personal-agent-skills
+
+A collection of personal agent skills
+
+## Layout
+
+Each skill lives in its own folder under `skills/`, with a `SKILL.md` file that has
+`name` and `description` front matter:
+
+```
+skills/
+└── <skill-name>/
+    ├── SKILL.md        # required: front matter + instructions
+    └── ...             # optional: scripts/, references/, assets/
+```
+
+| Skill | Description |
+| --- | --- |
+| [project-repository-setup](skills/project-repository-setup/SKILL.md) | Full professional repository setup for a new GitHub project |
+
+## Using the skills
+
+### Claude Code
+
+Install the skills as a plugin marketplace:
+
+```
+/plugin marketplace add MonkeEngineer/personal-agent-skills
+/plugin install personal-agent-skills@personal-agent-skills
+```
+
+Or copy or symlink a single skill into `~/.claude/skills/` (all projects) or
+`<project>/.claude/skills/` (one project):
+
+```bash
+ln -s "$PWD/skills/project-repository-setup" ~/.claude/skills/
+```
+
+Inside this repository, `.claude/skills` links to `skills/`, so Claude Code picks up
+every skill automatically.
+
+### Other agents
+
+Any agent that supports the `SKILL.md` format can load these folders. For example,
+link them into the agent's skills directory (such as `~/.agents/skills/` or
+`~/.codex/skills/`), or use the [`skills`](https://github.com/vercel-labs/skills) CLI:
+
+```bash
+npx skills add MonkeEngineer/personal-agent-skills
+```
+
+## Adding a skill
+
+1. Create `skills/<skill-name>/SKILL.md` with `name` (matching the folder) and `description`.
+2. Add the folder to the `skills` list in `.claude-plugin/marketplace.json`.
+3. Add a row to the table above.

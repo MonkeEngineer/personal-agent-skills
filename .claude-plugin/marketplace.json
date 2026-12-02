@@ -1,0 +1,21 @@
+{
+  "name": "personal-agent-skills",
+  "owner": {
+    "name": "MonkeEngineer"
+  },
+  "metadata": {
+    "description": "A collection of personal agent skills",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "personal-agent-skills",
+      "description": "A collection of personal agent skills",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/project-repository-setup"
+      ]
+    }
+  ]
+}
