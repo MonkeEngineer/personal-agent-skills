@@ -54,7 +54,7 @@ gh repo view --json nameWithOwner,description,visibility,defaultBranchRef,viewer
 | Visibility | `gh repo view --json visibility -q .visibility` (`PUBLIC`, `PRIVATE` or `INTERNAL`). Treat anything but `PUBLIC` as private below. |
 | Existing files | Check for README, LICENSE, .gitignore, AGENTS.md, .editorconfig, `.github/`. Extend what exists. |
 | License | Read the LICENSE file and identify the SPDX ID from its text. Cross-check with `gh repo view --json licenseInfo`. If no LICENSE exists, or the ID is `NOASSERTION`/unclear, ask. |
-| Stack | Look for the marker files listed in [references/stacks.md](references/stacks.md) (`go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Dockerfile`, …). |
+| Stack | Look for the marker files listed in [references/stacks.md](references/stacks.md) (`go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Dockerfile`, …). If there are none, check `.gitignore` for a language template (see "Weak hints" in that file). A weak hint is not a detection: ask the user to confirm it. |
 | Name, description | From the README title, the repo description or the manifest. |
 
 ### Ask
@@ -70,7 +70,7 @@ Ask in **one message**, and only for items still unknown:
   - Solo: pull requests required, 0 required approvals.
   - Team: how many approvals are required, and whether CODEOWNERS review is required
     (if yes, a CODEOWNERS file is created in Step 11, because the rule does nothing without one).
-- **Stack** — only if none was detected. "Not decided yet" is a valid answer.
+- **Stack** — only if no marker file was found. If `.gitignore` hints at a stack, ask "Looks like <stack>, correct?". "Not decided yet" is a valid answer.
 - **Indent size** — default: 4 spaces globally, 2 for YAML. Stack overrides come from
   [references/stacks.md](references/stacks.md). If an `.editorconfig` exists, keep its values.
 - **Security contact** — private repos only (an email or other contact for SECURITY.md)
@@ -304,9 +304,11 @@ gh repo view <owner>/<repo> --json squashMergeAllowed,mergeCommitAllowed,rebaseM
 
 ## Step 5 — Labels
 
-If the repo already has labels (GitHub creates defaults such as `invalid` and `wontfix`),
-warn the user that `prune: true` below deletes every label not listed in `labels.yml`
-(except `prune-ignore`). Add them to the file or to `prune-ignore` if they should stay.
+List the labels the repo already has (`gh label list --json name -q '.[].name'`) and
+compare them with `labels.yml` below. `prune: true` deletes every existing label that is
+not in the file (except `prune-ignore`), and GitHub creates defaults such as `invalid`
+and `wontfix`. Show the user the exact labels that would be deleted, and add the ones
+they want to keep to the file or to `prune-ignore`.
 
 Create `.github/labels.yml`. **Important:** hex color values that start with a digit
 MUST be quoted as strings — YAML will misparse them as numbers otherwise (e.g. `"0075ca"`

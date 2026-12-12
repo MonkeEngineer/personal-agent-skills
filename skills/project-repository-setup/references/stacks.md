@@ -15,7 +15,15 @@ Go plus Docker). In a monorepo, set `directory` to the folder that holds each ma
 | `Dockerfile`, `compose.y*ml` | Docker | `docker` |
 | `.github/workflows/*.yml` or any workflow created in this setup | GitHub Actions | `github-actions` (always included) |
 
-If nothing matches, treat the stack as undecided (see "No stack yet" below).
+### Weak hints
+
+A `.gitignore` language template (for example the Go template that GitHub's UI offers:
+`*.test`, `go.work`, "Golang" in its comments) shows the intended stack before any
+manifest exists. Treat it as a hint only: ask the user to confirm, and apply the stack
+only if they say yes.
+
+If nothing matches and the user does not confirm a hint, treat the stack as undecided
+(see "No stack yet" below).
 
 ## `.editorconfig` overrides
 
