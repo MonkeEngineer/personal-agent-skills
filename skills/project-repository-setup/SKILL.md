@@ -1,7 +1,7 @@
 ---
 name: project-repository-setup
 description: >
-  Full professional repository setup for a new or existing GitHub project, whatever
+  Full professional repository setup for a new or existing GitHub project (files only on Forgejo and other hosts), whatever
   the language stack and license. Detects the default branch, visibility, license and
   stack from the repo, then sets up the rest. Use this skill
   whenever the user starts a new project, asks to "set up a repository", "scaffold
@@ -45,6 +45,12 @@ gh repo view --json nameWithOwner,description,visibility,defaultBranchRef,viewer
   the file steps only, skip Steps 4 and 8, and say so in the final report.
 - If there is no GitHub remote yet, ask for the `owner/repo` path (or read
   `git remote get-url origin`).
+- **Platform check.** Read `git remote get-url origin`. If the host is not `github.com`
+  (for example a self-hosted Forgejo, Gitea or GitLab), use **files-only mode**: skip the
+  `gh` commands above and skip Steps 4, 5, 6, 7, 8 and 10, which depend on GitHub
+  features (`gh`, rulesets, GitHub Actions labels sync, Dependabot). Do Steps 1, 2, 3 and 9
+  and the LICENSE, then finish with the manual checklist in "Files-only mode" below.
+  Take the default branch from `git branch --show-current` and ask for the rest.
 
 ### Inspect
 
@@ -74,6 +80,10 @@ Ask in **one message**, and only for items still unknown:
     at least daily, with unfinished work behind feature flags. Still PR-protected here.
   - **Gitflow** — a long-lived `develop` branch for integration, plus release and hotfix
     branches; `<branch>` holds released code only. Suits versioned, scheduled releases.
+  - **Direct to default branch** — commits go straight to `<branch>`, no pull requests.
+    Offer it only for a **solo, private** repository where a bad push is cheap to undo,
+    such as a docs-only or notes repo. Do not offer it for a team, and do not offer it if
+    something publishes or deploys from `<branch>`.
   If the user has no preference, use GitHub Flow.
 - **Solo or team?**
   - Solo: pull requests required, 0 required approvals.
@@ -127,6 +137,7 @@ Because squash commit titles come from PR titles (see below), write PR titles in
 - GitHub Flow: This project uses GitHub Flow: feature branches merge into `<branch>` via pull requests.
 - Trunk-based: This project uses trunk-based development: short-lived branches merge into `<branch>` via pull requests, at least daily; unfinished work stays behind feature flags.
 - Gitflow: This project uses Gitflow: feature branches merge into `develop` via pull requests; `release/*` branches are cut from `develop` and merged into `<branch>` (tagged); `hotfix/*` branches are cut from `<branch>` and merged back into both. `<branch>` holds released code only.
+- Direct to default branch: This project is solo and private, so commits go directly to `<branch>`. There are no pull requests.
 - Other: describe the user's strategy in one or two sentences.
 
 By convention, branch names follow the format `<type>/<issue-number>-<short-description>`.
@@ -136,6 +147,9 @@ Example: `feat/12-recurring-event-checklist`.
 ### `<branch>` ruleset
 
 <Gitflow only: say the same ruleset also protects `develop`.>
+<Direct to default branch: replace this whole subsection with: "Force pushes and branch
+deletion on `<branch>` are blocked by a ruleset. Pushes are otherwise unrestricted." Leave
+out the "Pull requests" section below as well.>
 
 These rules are enforced by a GitHub ruleset and repository merge settings:
 
@@ -474,6 +488,8 @@ ci: add issue template config to disable blank issues
 
 ## Step 7 — Pull request template
 
+Skip this step for **Direct to default branch**: there are no pull requests.
+
 Create `.github/PULL_REQUEST_TEMPLATE.md`:
 
 ```markdown
@@ -510,6 +526,9 @@ Commit: `ci: add pull request template`
 ---
 
 ## Step 8 — Branch ruleset
+
+**Direct to default branch:** use the payload below without the `pull_request` rule, so only
+`deletion` and `non_fast_forward` remain, and skip the table.
 
 Build the payload from the solo/team answers:
 
@@ -673,12 +692,29 @@ Commit each accepted extra separately, with a `docs:` or `ci:` Conventional Comm
 
 ## Putting it all together
 
-1. Create a setup branch: `chore/0-project-repo-setup`
+1. Create a setup branch: `chore/0-project-repo-setup`. For **Direct to default branch**,
+   skip the branch and commit on `<branch>` instead.
 2. Work through Steps 1–10 in order, committing each piece separately as shown
 3. Offer the optional extras from Step 11
-4. Push the branch and open a PR with the title `chore: project repository setup`
+4. Push the branch and open a PR with the title `chore: project repository setup`. For
+   **Direct to default branch**, push `<branch>` and skip the PR and the verification below.
 5. After merge, verify the `sync-labels` workflow passes (check Actions tab)
 6. If the sync-labels workflow fails with "color must be a string", quote the offending hex colors in `labels.yml` and open a fix PR
+
+## Files-only mode
+
+For a non-GitHub host (see "Platform check"), remove every claim about skipped GitHub
+features from AGENTS.md (labels workflow, issue and PR templates, ruleset, squash-only
+merge). Then end with this checklist for the user to apply in the host's UI. On Forgejo or
+Gitea, branch protection is under Settings → Branches:
+
+- [ ] Set the repository description
+- [ ] Protect `<branch>`: block force pushes and branch deletion; for any strategy except
+      Direct to default branch, also require pull requests
+- [ ] Set the merge style to squash, if pull requests are used
+- [ ] Add CI and dependency updates separately (for example Forgejo Actions, Renovate)
+
+Do not claim in AGENTS.md or the README that these are enforced until the user confirms.
 
 ## Final report
 
