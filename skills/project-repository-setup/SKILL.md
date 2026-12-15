@@ -66,6 +66,15 @@ Ask in **one message**, and only for items still unknown:
   a LICENSE file is to be created, fetch the text with `gh api licenses/<key> --jq .body`
   and fill in the year and holder.
 - **Default branch** — only if it could not be detected (empty repo)
+- **Branching strategy** — recommend **GitHub Flow** with the project's default branch
+  (`<branch>`) as the single long-lived branch: short-lived feature branches, merged into
+  `<branch>` via pull requests. Offer these alternatives, and let the answer be "other":
+  - **GitHub Flow** (recommended) — as above.
+  - **Trunk-based** — very short-lived branches (or direct commits), merged into `<branch>`
+    at least daily, with unfinished work behind feature flags. Still PR-protected here.
+  - **Gitflow** — a long-lived `develop` branch for integration, plus release and hotfix
+    branches; `<branch>` holds released code only. Suits versioned, scheduled releases.
+  If the user has no preference, use GitHub Flow.
 - **Solo or team?**
   - Solo: pull requests required, 0 required approvals.
   - Team: how many approvals are required, and whether CODEOWNERS review is required
@@ -114,12 +123,19 @@ Because squash commit titles come from PR titles (see below), write PR titles in
 
 ## Branching strategy
 
-This project uses GitHub Flow: feature branches merge into `<branch>` via pull requests.
+<strategy sentence, chosen from the answer:>
+- GitHub Flow: This project uses GitHub Flow: feature branches merge into `<branch>` via pull requests.
+- Trunk-based: This project uses trunk-based development: short-lived branches merge into `<branch>` via pull requests, at least daily; unfinished work stays behind feature flags.
+- Gitflow: This project uses Gitflow: feature branches merge into `develop` via pull requests; `release/*` branches are cut from `develop` and merged into `<branch>` (tagged); `hotfix/*` branches are cut from `<branch>` and merged back into both. `<branch>` holds released code only.
+- Other: describe the user's strategy in one or two sentences.
 
 By convention, branch names follow the format `<type>/<issue-number>-<short-description>`.
 Example: `feat/12-recurring-event-checklist`.
+<Gitflow only: also list `release/<version>` and `hotfix/<version>`.>
 
 ### `<branch>` ruleset
+
+<Gitflow only: say the same ruleset also protects `develop`.>
 
 These rules are enforced by a GitHub ruleset and repository merge settings:
 
@@ -501,6 +517,10 @@ Build the payload from the solo/team answers:
 | --- | --- | --- |
 | Solo | `0` | `false` |
 | Team | the number the user gave | `true` or `false` as the user chose |
+
+The protected branches follow the branching strategy: `<branch>` for GitHub Flow and
+trunk-based; `<branch>` and `develop` for Gitflow (create `develop` from `<branch>` if it
+does not exist, and make one ruleset per branch, named after it).
 
 List existing rulesets first, so the step is idempotent:
 
