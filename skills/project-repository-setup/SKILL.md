@@ -53,7 +53,8 @@ gh repo view --json nameWithOwner,description,visibility,defaultBranchRef,viewer
   and the LICENSE, then finish with "Files-only mode" below. On Forgejo, if the
   `FORGEJO_TOKEN` environment variable is set (check with `[ -n "$FORGEJO_TOKEN" ]`, never
   print it), also apply the settings through the API as described in "Forgejo API settings".
-  Take the default branch from `git branch --show-current` and ask for the rest.
+  Take the default branch from `git branch --show-current` and ask for the rest. See
+  [references/hosts.md](references/hosts.md) for which hosts and setups have been tested.
 
 ### Inspect
 
