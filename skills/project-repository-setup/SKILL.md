@@ -1,9 +1,11 @@
 ---
 name: project-repository-setup
 description: >
-  Full professional repository setup for a new or existing GitHub project, whatever
-  the language stack and license. Detects the default branch, visibility, license and
-  stack from the repo, then sets up the rest. Use this skill
+  Full professional repository setup for a new or existing project on any Git host,
+  whatever the language stack and license. Full automation on GitHub; on Forgejo it
+  applies settings through the API when FORGEJO_TOKEN is set; on Gitea and other hosts it
+  creates the files and gives a checklist for the host's settings. Detects the default
+  branch, visibility, license and stack from the repo, then sets up the rest. Use this skill
   whenever the user starts a new project, asks to "set up a repository", "scaffold
   a project", "set up GitHub settings", or wants to establish project conventions
   (branching, commits, labels, issue templates, PR templates, security policy).
@@ -15,45 +17,46 @@ description: >
 
 # Repository Setup Skill
 
-A step-by-step workflow to scaffold a new GitHub repository with professional
-conventions, tooling, and documentation — mirroring what an experienced open-source
-maintainer would set up before writing the first line of application code.
+A step-by-step workflow to scaffold a new repository with professional conventions,
+tooling, and documentation — mirroring what an experienced open-source maintainer would
+set up before writing the first line of application code.
+
+This file holds the steps every host shares. Host-specific steps live in a platform file.
 
 Ground rules for every step:
 
-- **Never overwrite an existing file.** Files created by the GitHub UI (README, LICENSE,
+- **Never overwrite an existing file.** Files created by the host's UI (README, LICENSE,
   .gitignore) and any existing AGENTS.md, .editorconfig or workflow are extended, not replaced.
 - **Only document what is enforced.** Every rule written in AGENTS.md, SECURITY.md or the
   README must match an actual repo setting or file. If nothing enforces a rule, either
-  drop it or word it as a convention ("by convention", "please"). If a GitHub step is
-  skipped or fails, remove the matching claims from AGENTS.md before opening the PR.
+  drop it or word it as a convention ("by convention", "please"). If a platform step is
+  skipped or fails, remove the matching claims from AGENTS.md before delivering.
+
+## Choose the platform
+
+Read `git remote get-url origin`, then read the matching platform file **before doing
+anything else**, and follow it wherever this file says "platform file":
+
+| Remote host | Platform file |
+| --- | --- |
+| `github.com` | [references/github.md](references/github.md) |
+| A Forgejo instance (for example Codeberg or a self-hosted server), Gitea, GitLab or any other host | [references/forgejo.md](references/forgejo.md) |
+
+If there is no remote yet, ask which host the project will live on. The platform file also
+says which hosts and setups have been tested.
 
 ## Detect first, then ask
 
 Before creating any file, inspect the repo and infer what you can. Ask the user only
-for what cannot be inferred.
-
-### Preflight
-
-```bash
-gh auth status
-gh repo view --json nameWithOwner,description,visibility,defaultBranchRef,viewerPermission,licenseInfo
-```
-
-- If `gh auth status` fails, stop and ask the user to run `gh auth login`.
-- `viewerPermission` must be `ADMIN` to change repo settings and rulesets. Otherwise do
-  the file steps only, skip Steps 4 and 8, and say so in the final report.
-- If there is no GitHub remote yet, ask for the `owner/repo` path (or read
-  `git remote get-url origin`).
+for what cannot be inferred. The platform file gives the preflight, the commands for the
+default branch, visibility and license, and what to do if the user lacks admin rights.
 
 ### Inspect
 
 | What | How |
 | --- | --- |
-| Default branch | `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`. Empty repo (null): `git branch --show-current`, then ask. |
-| Visibility | `gh repo view --json visibility -q .visibility` (`PUBLIC`, `PRIVATE` or `INTERNAL`). Treat anything but `PUBLIC` as private below. |
-| Existing files | Check for README, LICENSE, .gitignore, AGENTS.md, .editorconfig, `.github/`. Extend what exists. |
-| License | Read the LICENSE file and identify the SPDX ID from its text. Cross-check with `gh repo view --json licenseInfo`. If no LICENSE exists, or the ID is `NOASSERTION`/unclear, ask. |
+| Existing files | Check for README, LICENSE, .gitignore, AGENTS.md, .editorconfig and the host's config folder (`.github/`, `.forgejo/`). Extend what exists. |
+| License | Read the LICENSE file and identify the SPDX ID from its text. If no LICENSE exists, or the ID is unclear, ask. |
 | Stack | Look for the marker files listed in [references/stacks.md](references/stacks.md) (`go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Dockerfile`, …). If there are none, check `.gitignore` for a language template (see "Weak hints" in that file). A weak hint is not a detection: ask the user to confirm it. |
 | Name, description | From the README title, the repo description or the manifest. |
 
@@ -62,9 +65,7 @@ gh repo view --json nameWithOwner,description,visibility,defaultBranchRef,viewer
 Ask in **one message**, and only for items still unknown:
 
 - **Project name and one-line description**
-- **License** — no default. Offer MIT, Apache-2.0, MPL-2.0, GPL-3.0, AGPL-3.0 or other. If
-  a LICENSE file is to be created, fetch the text with `gh api licenses/<key> --jq .body`
-  and fill in the year and holder.
+- **License** — no default. Offer MIT, Apache-2.0, MPL-2.0, GPL-3.0, AGPL-3.0 or other.
 - **Default branch** — only if it could not be detected (empty repo)
 - **Branching strategy** — recommend **GitHub Flow** with the project's default branch
   (`<branch>`) as the single long-lived branch: short-lived feature branches, merged into
@@ -74,15 +75,19 @@ Ask in **one message**, and only for items still unknown:
     at least daily, with unfinished work behind feature flags. Still PR-protected here.
   - **Gitflow** — a long-lived `develop` branch for integration, plus release and hotfix
     branches; `<branch>` holds released code only. Suits versioned, scheduled releases.
+  - **Direct to default branch** — commits go straight to `<branch>`, no pull requests.
+    Offer it only for a **solo, private** repository where a bad push is cheap to undo,
+    such as a docs-only or notes repo. Do not offer it for a team, and do not offer it if
+    something publishes or deploys from `<branch>`.
   If the user has no preference, use GitHub Flow.
 - **Solo or team?**
   - Solo: pull requests required, 0 required approvals.
   - Team: how many approvals are required, and whether CODEOWNERS review is required
-    (if yes, a CODEOWNERS file is created in Step 11, because the rule does nothing without one).
+    (if yes, a CODEOWNERS file is created as an optional extra, because the rule does nothing without one).
 - **Stack** — only if no marker file was found. If `.gitignore` hints at a stack, ask "Looks like <stack>, correct?". "Not decided yet" is a valid answer.
 - **Indent size** — default: 4 spaces globally, 2 for YAML. Stack overrides come from
   [references/stacks.md](references/stacks.md). If an `.editorconfig` exists, keep its values.
-- **Security contact** — private repos only (an email or other contact for SECURITY.md)
+- **Security contact** — private repos and non-GitHub hosts (an email or other contact for SECURITY.md)
 
 ---
 
@@ -93,7 +98,7 @@ is a one-line redirect so Claude Code's default lookup still works. If either fi
 exists, add the missing sections instead of replacing it.
 
 **AGENTS.md** must include these sections (add more as the project evolves). Fill the
-branch ruleset section from the answers above and make it match what Steps 4 and 8
+platform sections from the platform file, and make them match what the platform steps
 actually apply:
 
 ```markdown
@@ -119,7 +124,7 @@ Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`.
 - Scope is optional.
 - Breaking changes get a `!` after the type (`feat!:`) and a `BREAKING CHANGE:` footer.
 
-Because squash commit titles come from PR titles (see below), write PR titles in this format too.
+If pull requests are squash-merged, the commit title comes from the PR title, so write PR titles in this format too.
 
 ## Branching strategy
 
@@ -127,43 +132,14 @@ Because squash commit titles come from PR titles (see below), write PR titles in
 - GitHub Flow: This project uses GitHub Flow: feature branches merge into `<branch>` via pull requests.
 - Trunk-based: This project uses trunk-based development: short-lived branches merge into `<branch>` via pull requests, at least daily; unfinished work stays behind feature flags.
 - Gitflow: This project uses Gitflow: feature branches merge into `develop` via pull requests; `release/*` branches are cut from `develop` and merged into `<branch>` (tagged); `hotfix/*` branches are cut from `<branch>` and merged back into both. `<branch>` holds released code only.
+- Direct to default branch: This project is solo and private, so commits go directly to `<branch>`. There are no pull requests.
 - Other: describe the user's strategy in one or two sentences.
 
 By convention, branch names follow the format `<type>/<issue-number>-<short-description>`.
 Example: `feat/12-recurring-event-checklist`.
 <Gitflow only: also list `release/<version>` and `hotfix/<version>`.>
 
-### `<branch>` ruleset
-
-<Gitflow only: say the same ruleset also protects `develop`.>
-
-These rules are enforced by a GitHub ruleset and repository merge settings:
-
-- Pull request required before merging (<N> approvals<, code owner review required>; stale reviews dismissed on new push; all review threads must be resolved)
-- Force pushes blocked; branch deletion blocked
-- Only squash merge is allowed; merge commits and rebase merge are disabled
-- Squash commit title = PR title; squash commit body = PR body
-- Branch is automatically deleted on GitHub after merge; delete it locally too (`git branch -d <branch>`)
-
-Follow-up: no status checks are required yet. Add a `required_status_checks` rule to the
-ruleset once CI is set up.
-
-## Issues
-
-Use `.github/ISSUE_TEMPLATE/general.md`. Blank issues are disabled.
-Labels are defined in `.github/labels.yml` and synced via the `sync-labels` workflow on
-push to `<branch>`.
-
-<public repo:>
-For security vulnerabilities, do not open a public issue — use the private advisory form
-linked in the issue template chooser (GitHub Security tab).
-<private repo:>
-For security vulnerabilities, do not open a public issue — follow [SECURITY.md](SECURITY.md).
-
-## Pull requests
-
-Use `.github/PULL_REQUEST_TEMPLATE.md`. Sections: summary, related issue (`Closes #`),
-testing checklist, additional notes, references.
+<platform sections: ruleset or branch protection, issues, pull requests; see the platform file>
 
 ## Commits and AI attribution
 
@@ -199,7 +175,7 @@ docs: add CLAUDE.md redirect to AGENTS.md
 
 ## Step 2 — README.md
 
-If a README already exists (for example from the GitHub UI), add the missing sections
+If a README already exists (for example from the host's UI), add the missing sections
 and keep the rest. If not, create one.
 
 Required sections:
@@ -211,8 +187,7 @@ Required sections:
 
 ## Security
 
-To report a vulnerability, please use GitHub's private vulnerability reporting via the
-Security tab. Do not open a public issue. See [SECURITY.md](SECURITY.md) for details.
+To report a vulnerability, please follow [SECURITY.md](SECURITY.md). Do not open a public issue.
 
 ## License
 
@@ -220,8 +195,7 @@ This project is licensed under the [<License Name>](<LICENSE-file>) (<SPDX-ID>):
 use, modify, and distribute it freely, but <key copyleft/restriction in plain language>.
 ```
 
-On a private repo, the Security section reads: "To report a vulnerability, please
-follow [SECURITY.md](SECURITY.md). Do not open a public issue."
+The platform file may replace the Security wording (GitHub public repos do).
 
 Use the detected SPDX ID. Plain-language license line (the text after "but"):
 
@@ -241,8 +215,6 @@ Commit: `docs: add readme with project title and description` (initial), then se
 
 ## Step 3 — SECURITY.md
 
-Public repo:
-
 ```markdown
 # Security Policy
 
@@ -250,8 +222,7 @@ Only the latest `<branch>` branch receives security fixes.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Report it privately through
-GitHub's "Report a vulnerability" button in the Security tab.
+Please do not open a public issue. Report it privately to <security contact>.
 
 Include steps to reproduce and the affected version or commit.
 Reports that cannot be reproduced may be closed.
@@ -259,348 +230,20 @@ Reports that cannot be reproduced may be closed.
 There is no bug bounty.
 ```
 
-Private repo (private vulnerability reporting is not available, so replace the
-"Reporting a vulnerability" paragraph with the contact the user gave):
-
-```markdown
-## Reporting a vulnerability
-
-Please do not open a public issue. Report it privately to <security contact>.
-```
+The platform file may replace the "Please do not open a public issue" paragraph (GitHub
+public repos use private vulnerability reporting instead of a contact).
 
 Commit: `docs: add SECURITY.md with vulnerability reporting policy`
 
 ---
 
-## Step 4 — GitHub repository settings
-
-Show each command below to the user and **ask for confirmation before running it**.
-These calls change repo settings.
-
-Check the current state first, so the step is safe to re-run:
-
-```bash
-gh repo view <owner>/<repo> --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge
-gh api repos/<owner>/<repo>/private-vulnerability-reporting   # public repos only
-```
-
-Then apply what differs:
-
-```bash
-# Dependabot alerts and security updates
-gh api -X PUT repos/<owner>/<repo>/vulnerability-alerts --silent
-gh api -X PUT repos/<owner>/<repo>/automated-security-fixes --silent
-
-# Private vulnerability reporting — PUBLIC repos only; skip on private repos
-gh api -X PUT repos/<owner>/<repo>/private-vulnerability-reporting
-
-# Squash merge only
-gh api -X PATCH repos/<owner>/<repo> \
-  --field allow_squash_merge=true \
-  --field allow_merge_commit=false \
-  --field allow_rebase_merge=false \
-  --field squash_merge_commit_title=PR_TITLE \
-  --field squash_merge_commit_message=PR_BODY \
-  --field delete_branch_on_merge=true
-```
-
-On a private repo, skip private vulnerability reporting and record it as skipped in the
-final report. SECURITY.md (Step 3), the README Security section (Step 2) and the issue
-template config (Step 6) already use the private-repo wording.
-
-If a call fails (for example the plan does not support the feature), do not claim the
-setting in AGENTS.md; report it as skipped.
-
-Verify with:
-```bash
-gh repo view <owner>/<repo> --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge
-```
-
----
-
-## Step 5 — Labels
-
-List the labels the repo already has (`gh label list --json name -q '.[].name'`) and
-compare them with `labels.yml` below. `prune: true` deletes every existing label that is
-not in the file (except `prune-ignore`), and GitHub creates defaults such as `invalid`
-and `wontfix`. Show the user the exact labels that would be deleted, and add the ones
-they want to keep to the file or to `prune-ignore`.
-
-Create `.github/labels.yml`. **Important:** hex color values that start with a digit
-MUST be quoted as strings — YAML will misparse them as numbers otherwise (e.g. `"0075ca"`
-not `0075ca`). This breaks `klaasnicolaas/action-label-blueprint`.
-
-```yaml
-labels:
-  # Issue types
-  - name: bug
-    color: d73a4a
-    description: Something isn't working
-
-  - name: enhancement
-    color: a2eeef
-    description: New feature or request
-
-  - name: chore
-    color: ededed
-    description: Maintenance tasks, tooling, dependencies
-
-  - name: refactor
-    color: fbca04
-    description: Code restructuring without behavior change
-
-  - name: test
-    color: "0e8a16"
-    description: Adding or fixing tests
-
-  - name: documentation
-    color: "0075ca"
-    description: Improvements or additions to documentation
-
-  # Triage
-  - name: duplicate
-    color: cfd3d7
-    description: This issue or pull request already exists
-
-  - name: good first issue
-    color: 7057ff
-    description: Good for newcomers
-
-  - name: help wanted
-    color: "008672"
-    description: Extra attention is needed
-
-  - name: question
-    color: d876e3
-    description: Further information is requested
-```
-
-Create `.github/workflows/sync-labels.yml`:
-
-```yaml
-name: Sync labels
-
-on:
-  push:
-    branches: [<branch>]
-    paths:
-      - .github/labels.yml
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  issues: write
-
-jobs:
-  labels:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Synchronize labels
-        uses: klaasnicolaas/action-label-blueprint@v1
-        with:
-          prune: true
-          prune-ignore: |
-            pinned
-            security*
-```
-
-Commit separately:
-```
-ci: add labels definition file
-ci: add sync labels workflow
-```
-
----
-
-## Step 6 — Issue templates
-
-Create `.github/ISSUE_TEMPLATE/general.md`:
-
-```markdown
----
-name: Issue
-about: Report a bug, request a feature, or raise any other topic.
----
-
-## Summary
-
-<!-- What is this issue about? Be concise. -->
-
-## Acceptance criteria
-
-<!-- How do we know this issue is resolved? Use a checklist if helpful. -->
-
-- [ ] 
-
-## Additional notes
-
-<!-- Context, constraints, screenshots, reproduction steps — anything else relevant. -->
-
--
-
-## References
-
-<!-- Related issues, PRs, docs, or external links. -->
-
-- [Label](URL)
-```
-
-Create `.github/ISSUE_TEMPLATE/config.yml`. Public repo (private vulnerability
-reporting enabled in Step 4):
-
-```yaml
-blank_issues_enabled: false
-
-contact_links:
-  - name: Report a vulnerability
-    url: https://github.com/<owner>/<repo>/security/advisories/new
-    about: Please report security vulnerabilities privately. Do not open a public issue.
-```
-
-Private repo: write only `blank_issues_enabled: false` and omit `contact_links`, because
-the advisory form does not exist there. SECURITY.md carries the contact instead.
-
-Commit separately:
-```
-ci: add general issue template
-ci: add issue template config to disable blank issues
-```
-(On a public repo, end the second message with "and add security contact link".)
-
----
-
-## Step 7 — Pull request template
-
-Create `.github/PULL_REQUEST_TEMPLATE.md`:
-
-```markdown
-## Summary
-
-<!-- What does this PR do? Be concise. -->
-
-## Related issue
-
-Closes #
-
-## Testing
-
-<!-- What did you verify? Add or remove items as needed. -->
-
-- [ ] Tested locally
-- [ ] No regressions in existing functionality
-
-## Additional notes
-
-<!-- Context, constraints, screenshots — anything else relevant. -->
-
--
-
-## References
-
-<!-- Related issues, PRs, docs, or external links. -->
-
-- [Label](URL)
-```
-
-Commit: `ci: add pull request template`
-
----
-
-## Step 8 — Branch ruleset
-
-Build the payload from the solo/team answers:
-
-| Answer | `required_approving_review_count` | `require_code_owner_review` |
-| --- | --- | --- |
-| Solo | `0` | `false` |
-| Team | the number the user gave | `true` or `false` as the user chose |
-
-The protected branches follow the branching strategy: `<branch>` for GitHub Flow and
-trunk-based; `<branch>` and `develop` for Gitflow (create `develop` from `<branch>` if it
-does not exist, and make one ruleset per branch, named after it).
-
-List existing rulesets first, so the step is idempotent:
-
-```bash
-gh api repos/<owner>/<repo>/rulesets --jq '.[] | {id, name, enforcement}'
-```
-
-- No ruleset named `<branch>` exists → create it with `POST`.
-- One exists → show the user the differences and update it with
-  `PUT repos/<owner>/<repo>/rulesets/<id>` using the same payload. Never create a duplicate.
-
-Show the command and payload, and **ask for confirmation before running it**:
-
-```bash
-gh api -X POST repos/<owner>/<repo>/rulesets \
-  --input - <<'EOF'
-{
-  "name": "<branch>",
-  "target": "branch",
-  "enforcement": "active",
-  "conditions": {
-    "ref_name": {
-      "include": ["refs/heads/<branch>"],
-      "exclude": []
-    }
-  },
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    {
-      "type": "pull_request",
-      "parameters": {
-        "required_approving_review_count": <N>,
-        "dismiss_stale_reviews_on_push": true,
-        "require_code_owner_review": <true|false>,
-        "require_last_push_approval": false,
-        "required_review_thread_resolution": true
-      }
-    }
-  ]
-}
-EOF
-```
-
-If the API refuses (for example rulesets on a private repo need a paid plan), skip this
-step, remove the ruleset bullets from AGENTS.md, and report it as skipped.
-
-**Follow-up:** status checks cannot be required until CI exists. Once it does, add a
-`required_status_checks` rule to this ruleset.
-
-No file to commit — this is a GitHub-side setting. Document it in AGENTS.md (already
-included in Step 1 template).
-
----
-
-## Step 9 — .editorconfig
-
-If an `.editorconfig` exists, add the missing blocks and keep the rest. Otherwise create
-the stack-independent base:
-
-```ini
-root = true
-
-[*]
-charset = utf-8
-end_of_line = lf
-indent_style = space
-indent_size = <indent-size>
-insert_final_newline = true
-trim_trailing_whitespace = true
-
-[*.{yml,yaml}]
-indent_size = 2
-
-[*.md]
-trim_trailing_whitespace = false
-```
-
-Markdown gets `trim_trailing_whitespace = false` because two trailing spaces are valid
-Markdown syntax for a line break.
+## Step 4 — .editorconfig
+
+If an `.editorconfig` exists, add the missing blocks and keep the rest. Otherwise copy the
+stack-independent base, `assets/editorconfig`, to `.editorconfig` with `__INDENT__` replaced
+by the indent size (`scripts/install-assets.sh` does this for every platform). The base sets
+UTF-8, LF line endings, a final newline, no trailing whitespace, the indent size, 2 spaces for
+YAML, and keeps trailing whitespace in Markdown (two spaces are a valid line break).
 
 Then append the overrides for the detected stack from
 [references/stacks.md](references/stacks.md) (Go and Makefile tabs, Python 4 spaces,
@@ -621,51 +264,30 @@ Sets consistent editor defaults:
 - <one line per stack override, e.g. "Tabs for Go files and Makefiles">
 ```
 
----
-
-## Step 10 — Dependabot
-
-If `.github/dependabot.yml` exists, add the missing ecosystems and keep the rest.
-Otherwise create it with the stack-independent entry:
-
-```yaml
-version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-```
-
-Add one entry per detected ecosystem (`gomod`, `npm`, `pip`, `cargo`, `docker`) from
-[references/stacks.md](references/stacks.md). If no stack is detected, keep only
-`github-actions`; AGENTS.md already says what to add once the stack is chosen.
-
-Commit:
-```
-ci: add Dependabot config for <ecosystems>
-```
-
-Body:
-```
-Schedules weekly dependency updates on Mondays for <ecosystems>.
-```
 
 ---
 
-## Step 11 — Optional extras
+## Step 5 — Platform steps
+
+Follow the platform file's numbered steps in order, committing each file separately. The
+template files live in `assets/` and the runnable steps in `scripts/`; the platform file says
+which to use. Scripts that change a host are dry runs until given `--apply`, so show the
+user the dry-run output and get their confirmation first. These
+cover host settings, labels, issue and PR templates, branch protection and dependency
+updates, as far as the host supports them. Skip any step the platform file marks as not
+applicable to the chosen strategy.
+
+---
+
+## Step 6 — Optional extras
 
 At the end, offer these to the user as a short list. Do not create any of them unless
 they say yes:
 
 - **CONTRIBUTING.md** — how to set up, branch, commit and open a PR (link to AGENTS.md conventions)
 - **CODE_OF_CONDUCT.md** — for example the Contributor Covenant
-- **CODEOWNERS** (`.github/CODEOWNERS`) — **required** if the user chose CODEOWNERS review in the ruleset
 - **TRADEMARKS.md** — if the project name or logo needs protecting
-- **Pin GitHub Actions to commit SHAs** — replace tags such as `actions/checkout@v4` with
-  the full commit SHA plus a version comment; the `github-actions` Dependabot entry keeps
-  the pins updated
+- The extras listed in the platform file (for example CODEOWNERS)
 
 Commit each accepted extra separately, with a `docs:` or `ci:` Conventional Commit message.
 
@@ -673,12 +295,11 @@ Commit each accepted extra separately, with a `docs:` or `ci:` Conventional Comm
 
 ## Putting it all together
 
-1. Create a setup branch: `chore/0-project-repo-setup`
-2. Work through Steps 1–10 in order, committing each piece separately as shown
-3. Offer the optional extras from Step 11
-4. Push the branch and open a PR with the title `chore: project repository setup`
-5. After merge, verify the `sync-labels` workflow passes (check Actions tab)
-6. If the sync-labels workflow fails with "color must be a string", quote the offending hex colors in `labels.yml` and open a fix PR
+1. Create a setup branch: `chore/0-project-repo-setup`. For **Direct to default branch**,
+   skip the branch and commit on `<branch>` instead.
+2. Work through Steps 1–5 in order, committing each piece separately as shown
+3. Offer the optional extras from Step 6
+4. Deliver as described in the platform file's "Delivery" section
 
 ## Final report
 
@@ -688,16 +309,13 @@ Finish with a checklist, for example:
 ### Created
 - [x] AGENTS.md, CLAUDE.md
 - [x] ...
-### Configured on GitHub
-- [x] Squash-only merge, delete branch on merge
-- [x] Ruleset `<branch>` (<N> approvals) — created / updated
+<platform file's "Final report items">
 ### Skipped
-- [ ] Private vulnerability reporting — private repo
 - [ ] Stack-specific .editorconfig and Dependabot entries — no stack chosen yet
 ### Follow-ups
 - [ ] Add required status checks once CI exists
-### Pull request
-<PR link>
+### Delivery
+<PR link, or the pushed branch>
 ```
 
 List every skipped item with the reason.

@@ -1,0 +1,1 @@
+{"rule_name": "__BRANCH__", "enable_push": false, "required_approvals": __APPROVALS__, "dismiss_stale_approvals": true}

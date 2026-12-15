@@ -1,0 +1,42 @@
+labels:
+  # Issue types
+  - name: bug
+    color: d73a4a
+    description: Something isn't working
+
+  - name: enhancement
+    color: a2eeef
+    description: New feature or request
+
+  - name: chore
+    color: ededed
+    description: Maintenance tasks, tooling, dependencies
+
+  - name: refactor
+    color: fbca04
+    description: Code restructuring without behavior change
+
+  - name: test
+    color: "0e8a16"
+    description: Adding or fixing tests
+
+  - name: documentation
+    color: "0075ca"
+    description: Improvements or additions to documentation
+
+  # Triage
+  - name: duplicate
+    color: cfd3d7
+    description: This issue or pull request already exists
+
+  - name: good first issue
+    color: 7057ff
+    description: Good for newcomers
+
+  - name: help wanted
+    color: "008672"
+    description: Extra attention is needed
+
+  - name: question
+    color: d876e3
+    description: Further information is requested

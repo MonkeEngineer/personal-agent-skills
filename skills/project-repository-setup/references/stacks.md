@@ -1,6 +1,6 @@
 # Stack-specific settings
 
-Per-stack details for Step 9 (`.editorconfig`) and Step 10 (Dependabot). Apply only the
+Per-stack details for Step 4 in SKILL.md (`.editorconfig`) and G6 in github.md (Dependabot). Apply only the
 rows for stacks that were detected or chosen. A repo can match several rows (for example
 Go plus Docker). In a monorepo, set `directory` to the folder that holds each manifest.
 
