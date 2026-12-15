@@ -724,12 +724,12 @@ exposes a compatible API, but it is untested here, so treat Gitea as files-only 
 Preflight, which stops on failure:
 
 ```bash
-curl -fsS -H "Authorization: token $FORGEJO_TOKEN" <base>/api/v1/user | jq -r .login
 curl -fsS -H "Authorization: token $FORGEJO_TOKEN" <base>/api/v1/repos/<owner>/<repo> | jq .permissions
 ```
 
-The second response must show `"permissions": {"admin": true}`. If the token is rejected or
-the user is not an admin of the repo, fall back to the manual checklist below and say why.
+The response must show `"permissions": {"admin": true}`. Do not call `GET /user`: a token
+without the user-read scope gets a 403 there even though it can manage the repo. If the
+token is rejected or the user is not an admin of the repo, fall back to the manual checklist below and say why.
 
 1. **Repository settings** — `PATCH /repos/<owner>/<repo>` with `description`, and for any
    strategy that uses pull requests: `"default_merge_style": "squash"`,
@@ -748,11 +748,13 @@ the user is not an admin of the repo, fall back to the manual checklist below an
 
 Show the requests and payloads and **ask for confirmation before sending any write**.
 
-The Forgejo docs say protected branches restrict force pushing, but do not say whether
-that holds while direct push is enabled, and the API has no force-push field in version 17.
-So after creating the rule, tell the user to confirm that a force push to `<branch>` is
-rejected, and do not state in AGENTS.md that force pushes are blocked until they have.
-Do the same for branch deletion.
+The Forgejo docs do not say whether a protected branch still blocks force pushes and
+deletion while direct push is enabled, and the API has no force-push field in version 17.
+Tested on Forgejo 17.0.3 with `enable_push: true`: both are rejected by the server
+("protected from force push", "protected from deletion"). On another version, re-check
+with a throwaway rule (for example `tmp-protect-test`) and a throwaway branch matching it,
+never on the real branch, then delete the rule and the branch. Do not state in AGENTS.md
+that force pushes are blocked on a version you have not checked.
 
 If any call fails, skip it, report it with the HTTP status, and leave the matching item in
 the manual checklist below.
