@@ -50,7 +50,9 @@ gh repo view --json nameWithOwner,description,visibility,defaultBranchRef,viewer
   (for example a self-hosted Forgejo, Gitea or GitLab), use **files-only mode**: skip the
   `gh` commands above and skip Steps 4, 5, 6, 7, 8 and 10, which depend on GitHub
   features (`gh`, rulesets, GitHub Actions labels sync, Dependabot). Do Steps 1, 2, 3 and 9
-  and the LICENSE, then finish with the manual checklist in "Files-only mode" below.
+  and the LICENSE, then finish with "Files-only mode" below. On Forgejo, if the
+  `FORGEJO_TOKEN` environment variable is set (check with `[ -n "$FORGEJO_TOKEN" ]`, never
+  print it), also apply the settings through the API as described in "Forgejo API settings".
   Take the default branch from `git branch --show-current` and ask for the rest.
 
 ### Inspect
@@ -702,12 +704,66 @@ Commit each accepted extra separately, with a `docs:` or `ci:` Conventional Comm
 5. After merge, verify the `sync-labels` workflow passes (check Actions tab)
 6. If the sync-labels workflow fails with "color must be a string", quote the offending hex colors in `labels.yml` and open a fix PR
 
+## Forgejo API settings
+
+Use this only when the remote is a Forgejo instance and `FORGEJO_TOKEN` is set. Gitea
+exposes a compatible API, but it is untested here, so treat Gitea as files-only mode.
+
+- **Base URL:** the web address of the instance, from the `origin` remote host (an
+  `ssh://git@host:port/...` remote does not give the HTTP port, so ask for it, or read the
+  instance's own README or compose file). API root: `<base>/api/v1`.
+- **Auth:** send `Authorization: token $FORGEJO_TOKEN` (`Bearer` also works). Never echo the
+  token, never write it to a file, a command line shown to the user, or a commit.
+- **Token scope:** `write:repository` is the closest documented scope for repo settings and
+  branch protection. A token limited to specific repositories cannot do administrative
+  repository operations, so use a token that can.
+- **Field names change between versions.** Before building a payload, fetch
+  `<base>/swagger.v1.json` (public, no token) and check `EditRepoOption` and
+  `CreateBranchProtectionOption`. The names below match Forgejo 17.
+
+Preflight, which stops on failure:
+
+```bash
+curl -fsS -H "Authorization: token $FORGEJO_TOKEN" <base>/api/v1/user | jq -r .login
+curl -fsS -H "Authorization: token $FORGEJO_TOKEN" <base>/api/v1/repos/<owner>/<repo> | jq .permissions
+```
+
+The second response must show `"permissions": {"admin": true}`. If the token is rejected or
+the user is not an admin of the repo, fall back to the manual checklist below and say why.
+
+1. **Repository settings** — `PATCH /repos/<owner>/<repo>` with `description`, and for any
+   strategy that uses pull requests: `"default_merge_style": "squash"`,
+   `"allow_squash_merge": true`, `"allow_merge_commits": false`, `"allow_rebase": false`,
+   `"allow_rebase_explicit": false`, `"default_delete_branch_after_merge": true`.
+2. **Branch protection** — list first with `GET /repos/<owner>/<repo>/branch_protections`,
+   so the step is idempotent. Create with `POST` (body below), or update an existing rule
+   with `PATCH /repos/<owner>/<repo>/branch_protections/<name>`. Never create a duplicate.
+
+   | Strategy | Body |
+   | --- | --- |
+   | Direct to default branch | `{"rule_name": "<branch>", "enable_push": true}` |
+   | Any strategy with pull requests | `{"rule_name": "<branch>", "enable_push": false, "required_approvals": <N>, "dismiss_stale_approvals": true}` |
+
+   For Gitflow, create a second rule for `develop`.
+
+Show the requests and payloads and **ask for confirmation before sending any write**.
+
+The Forgejo docs say protected branches restrict force pushing, but do not say whether
+that holds while direct push is enabled, and the API has no force-push field in version 17.
+So after creating the rule, tell the user to confirm that a force push to `<branch>` is
+rejected, and do not state in AGENTS.md that force pushes are blocked until they have.
+Do the same for branch deletion.
+
+If any call fails, skip it, report it with the HTTP status, and leave the matching item in
+the manual checklist below.
+
 ## Files-only mode
 
 For a non-GitHub host (see "Platform check"), remove every claim about skipped GitHub
 features from AGENTS.md (labels workflow, issue and PR templates, ruleset, squash-only
-merge). Then end with this checklist for the user to apply in the host's UI. On Forgejo or
-Gitea, branch protection is under Settings → Branches:
+merge). Then end with this checklist for the user to apply in the host's UI, leaving out
+what the Forgejo API step already did. On Forgejo or Gitea, branch protection is under
+Settings → Branches:
 
 - [ ] Set the repository description
 - [ ] Protect `<branch>`: block force pushes and branch deletion; for any strategy except
