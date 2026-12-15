@@ -12,6 +12,11 @@ files are created.
 
 Check for the token with `[ -n "$FORGEJO_TOKEN" ]`. Never print it.
 
+## Files
+
+Copy `.editorconfig` with `scripts/install-assets.sh --platform forgejo --target <repo-dir> --branch <branch> --indent <N>`
+(it skips an existing file). No other template files apply to these hosts.
+
 ## Detect
 
 - Default branch: `git branch --show-current` (the repo may be empty), then ask.
@@ -66,22 +71,22 @@ The response must show `"permissions": {"admin": true}`. Do not call `GET /user`
 without the user-read scope gets a 403 there even though it can manage the repo. If the
 token is rejected or the user is not an admin of the repo, fall back to the manual checklist below and say why.
 
-1. **Repository settings** — `PATCH /repos/<owner>/<repo>` with `description`, and for any
-   strategy that uses pull requests: `"default_merge_style": "squash"`,
-   `"allow_squash_merge": true`, `"allow_merge_commits": false`, `"allow_rebase": false`,
-   `"allow_rebase_explicit": false`, `"default_delete_branch_after_merge": true`.
-2. **Branch protection** — list first with `GET /repos/<owner>/<repo>/branch_protections`,
-   so the step is idempotent. Create with `POST` (body below), or update an existing rule
-   with `PATCH /repos/<owner>/<repo>/branch_protections/<name>`. Never create a duplicate.
+Both steps are done by `scripts/forgejo-apply.sh <base> <owner>/<repo> <branch> --mode direct|pr [--approvals N] [--apply]`.
+It runs the preflight above, then:
 
-   | Strategy | Body |
-   | --- | --- |
-   | Direct to default branch | `{"rule_name": "<branch>", "enable_push": true}` |
-   | Any strategy with pull requests | `{"rule_name": "<branch>", "enable_push": false, "required_approvals": <N>, "dismiss_stale_approvals": true}` |
+1. **Repository settings** (`--mode pr` only) — `PATCH /repos/<owner>/<repo>` with squash-only
+   merge and branch deletion on merge. The description is not touched; set it separately
+   if the user wants a new one.
+2. **Branch protection** — lists existing rules, then creates one with `POST` or updates it
+   with `PATCH /repos/<owner>/<repo>/branch_protections/<name>`, never a duplicate. The
+   payloads are `assets/forgejo/branch-protection.direct.json` (`enable_push: true`) and
+   `branch-protection.pr.json` (`enable_push: false`, required approvals, stale approvals
+   dismissed). For Gitflow, run it again for `develop`.
 
-   For Gitflow, create a second rule for `develop`.
+The script needs `FORGEJO_TOKEN` in the environment and never prints it. Without `--apply` it
+only reads, and prints the requests it would send.
 
-Show the requests and payloads and **ask for confirmation before sending any write**.
+Show the user the dry-run output and **ask for confirmation before re-running with `--apply`**.
 
 The Forgejo docs do not say whether a protected branch still blocks force pushes and
 deletion while direct push is enabled, and the API has no force-push field in version 17.

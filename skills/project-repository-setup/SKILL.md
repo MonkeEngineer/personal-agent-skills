@@ -239,29 +239,11 @@ Commit: `docs: add SECURITY.md with vulnerability reporting policy`
 
 ## Step 4 — .editorconfig
 
-If an `.editorconfig` exists, add the missing blocks and keep the rest. Otherwise create
-the stack-independent base:
-
-```ini
-root = true
-
-[*]
-charset = utf-8
-end_of_line = lf
-indent_style = space
-indent_size = <indent-size>
-insert_final_newline = true
-trim_trailing_whitespace = true
-
-[*.{yml,yaml}]
-indent_size = 2
-
-[*.md]
-trim_trailing_whitespace = false
-```
-
-Markdown gets `trim_trailing_whitespace = false` because two trailing spaces are valid
-Markdown syntax for a line break.
+If an `.editorconfig` exists, add the missing blocks and keep the rest. Otherwise copy the
+stack-independent base, `assets/editorconfig`, to `.editorconfig` with `__INDENT__` replaced
+by the indent size (`scripts/install-assets.sh` does this for every platform). The base sets
+UTF-8, LF line endings, a final newline, no trailing whitespace, the indent size, 2 spaces for
+YAML, and keeps trailing whitespace in Markdown (two spaces are a valid line break).
 
 Then append the overrides for the detected stack from
 [references/stacks.md](references/stacks.md) (Go and Makefile tabs, Python 4 spaces,
@@ -287,7 +269,10 @@ Sets consistent editor defaults:
 
 ## Step 5 — Platform steps
 
-Follow the platform file's numbered steps in order, committing each file separately. These
+Follow the platform file's numbered steps in order, committing each file separately. The
+template files live in `assets/` and the runnable steps in `scripts/`; the platform file says
+which to use. Scripts that change a host are dry runs until given `--apply`, so show the
+user the dry-run output and get their confirmation first. These
 cover host settings, labels, issue and PR templates, branch protection and dependency
 updates, as far as the host supports them. Skip any step the platform file marks as not
 applicable to the chosen strategy.

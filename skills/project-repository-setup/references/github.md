@@ -91,140 +91,54 @@ contact wording from SKILL.md.
 
 ---
 
+## Files and scripts
+
+The files in this skill's `assets/github/` folder and the scripts in `scripts/` do the
+repetitive work. Paths below are relative to the skill folder.
+
+- **Copy the files** once, with
+  `scripts/install-assets.sh --platform github --target <repo-dir> --branch <branch> --owner <owner> --repo <repo> --visibility public|private --indent <N> [--direct]`.
+  It fills the placeholders, skips any file that already exists (merge those by hand, as
+  the ground rules say), and takes `--dry-run`. `--direct` leaves out the PR template.
+  Then **commit each file separately**, with the messages given in G2–G6 and in SKILL.md Step 4.
+- **Run a settings script** (`github-settings.sh`, `github-ruleset.sh`) as a dry run first,
+  show the user its output, and re-run with `--apply` only after they confirm. Without
+  `--apply` they change nothing.
+
+---
+
 ## G1 — Repository settings
 
-Show each command below to the user and **ask for confirmation before running it**.
-These calls change repo settings.
+`scripts/github-settings.sh <owner>/<repo> --visibility public|private [--apply]`
 
-Check the current state first, so the step is safe to re-run:
+It prints the current merge settings, then enables Dependabot alerts and security
+updates, private vulnerability reporting (**public repos only**) and squash-only merge with
+branch deletion on merge. These calls change repo settings, so confirm before `--apply`.
 
-```bash
-gh repo view <owner>/<repo> --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge
-gh api repos/<owner>/<repo>/private-vulnerability-reporting   # public repos only
-```
-
-Then apply what differs:
-
-```bash
-# Dependabot alerts and security updates
-gh api -X PUT repos/<owner>/<repo>/vulnerability-alerts --silent
-gh api -X PUT repos/<owner>/<repo>/automated-security-fixes --silent
-
-# Private vulnerability reporting — PUBLIC repos only; skip on private repos
-gh api -X PUT repos/<owner>/<repo>/private-vulnerability-reporting
-
-# Squash merge only
-gh api -X PATCH repos/<owner>/<repo> \
-  --field allow_squash_merge=true \
-  --field allow_merge_commit=false \
-  --field allow_rebase_merge=false \
-  --field squash_merge_commit_title=PR_TITLE \
-  --field squash_merge_commit_message=PR_BODY \
-  --field delete_branch_on_merge=true
-```
-
-On a private repo, skip private vulnerability reporting and record it as skipped in the
-final report. SECURITY.md (SKILL.md Step 3), the README Security section (SKILL.md Step 2) and the issue
-template config (G3) already use the private-repo wording.
+On a private repo, private vulnerability reporting is skipped; record it as skipped in the
+final report. SECURITY.md (SKILL.md Step 3), the README Security section (SKILL.md Step 2)
+and the issue template config (G3) already use the private-repo wording.
 
 If a call fails (for example the plan does not support the feature), do not claim the
 setting in AGENTS.md; report it as skipped.
-
-Verify with:
-```bash
-gh repo view <owner>/<repo> --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge
-```
 
 ---
 
 ## G2 — Labels
 
-List the labels the repo already has (`gh label list --json name -q '.[].name'`) and
-compare them with `labels.yml` below. `prune: true` deletes every existing label that is
-not in the file (except `prune-ignore`), and GitHub creates defaults such as `invalid`
-and `wontfix`. Show the user the exact labels that would be deleted, and add the ones
-they want to keep to the file or to `prune-ignore`.
+Files: `assets/github/labels.yml` and `assets/github/workflows/sync-labels.yml`, installed
+to `.github/`.
 
-Create `.github/labels.yml`. **Important:** hex color values that start with a digit
-MUST be quoted as strings — YAML will misparse them as numbers otherwise (e.g. `"0075ca"`
-not `0075ca`). This breaks `klaasnicolaas/action-label-blueprint`.
+Before committing, list the labels the repo already has
+(`gh label list --json name -q '.[].name'`) and compare them with `labels.yml`.
+`prune: true` in the workflow deletes every existing label that is not in the file (except
+`prune-ignore`), and GitHub creates defaults such as `invalid` and `wontfix`. Show the user
+the exact labels that would be deleted, and add the ones they want to keep to the file or
+to `prune-ignore`.
 
-```yaml
-labels:
-  # Issue types
-  - name: bug
-    color: d73a4a
-    description: Something isn't working
-
-  - name: enhancement
-    color: a2eeef
-    description: New feature or request
-
-  - name: chore
-    color: ededed
-    description: Maintenance tasks, tooling, dependencies
-
-  - name: refactor
-    color: fbca04
-    description: Code restructuring without behavior change
-
-  - name: test
-    color: "0e8a16"
-    description: Adding or fixing tests
-
-  - name: documentation
-    color: "0075ca"
-    description: Improvements or additions to documentation
-
-  # Triage
-  - name: duplicate
-    color: cfd3d7
-    description: This issue or pull request already exists
-
-  - name: good first issue
-    color: 7057ff
-    description: Good for newcomers
-
-  - name: help wanted
-    color: "008672"
-    description: Extra attention is needed
-
-  - name: question
-    color: d876e3
-    description: Further information is requested
-```
-
-Create `.github/workflows/sync-labels.yml`:
-
-```yaml
-name: Sync labels
-
-on:
-  push:
-    branches: [<branch>]
-    paths:
-      - .github/labels.yml
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  issues: write
-
-jobs:
-  labels:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Synchronize labels
-        uses: klaasnicolaas/action-label-blueprint@v1
-        with:
-          prune: true
-          prune-ignore: |
-            pinned
-            security*
-```
+Hex color values that start with a digit MUST stay quoted as strings in `labels.yml`: YAML
+misparses them as numbers otherwise (e.g. `"0075ca"` not `0075ca`). This breaks
+`klaasnicolaas/action-label-blueprint`.
 
 Commit separately:
 ```
@@ -236,51 +150,12 @@ ci: add sync labels workflow
 
 ## G3 — Issue templates
 
-Create `.github/ISSUE_TEMPLATE/general.md`:
+Files: `assets/github/ISSUE_TEMPLATE/general.md`, and `config.public.yml` or
+`config.private.yml` installed as `.github/ISSUE_TEMPLATE/config.yml`.
 
-```markdown
----
-name: Issue
-about: Report a bug, request a feature, or raise any other topic.
----
-
-## Summary
-
-<!-- What is this issue about? Be concise. -->
-
-## Acceptance criteria
-
-<!-- How do we know this issue is resolved? Use a checklist if helpful. -->
-
-- [ ] 
-
-## Additional notes
-
-<!-- Context, constraints, screenshots, reproduction steps — anything else relevant. -->
-
--
-
-## References
-
-<!-- Related issues, PRs, docs, or external links. -->
-
-- [Label](URL)
-```
-
-Create `.github/ISSUE_TEMPLATE/config.yml`. Public repo (private vulnerability
-reporting enabled in G1):
-
-```yaml
-blank_issues_enabled: false
-
-contact_links:
-  - name: Report a vulnerability
-    url: https://github.com/<owner>/<repo>/security/advisories/new
-    about: Please report security vulnerabilities privately. Do not open a public issue.
-```
-
-Private repo: write only `blank_issues_enabled: false` and omit `contact_links`, because
-the advisory form does not exist there. SECURITY.md carries the contact instead.
+The public config links the private advisory form (private vulnerability reporting, enabled
+in G1). The private config only disables blank issues, because the advisory form does not
+exist there; SECURITY.md carries the contact instead.
 
 Commit separately:
 ```
@@ -295,36 +170,7 @@ ci: add issue template config to disable blank issues
 
 Skip this step for **Direct to default branch**: there are no pull requests.
 
-Create `.github/PULL_REQUEST_TEMPLATE.md`:
-
-```markdown
-## Summary
-
-<!-- What does this PR do? Be concise. -->
-
-## Related issue
-
-Closes #
-
-## Testing
-
-<!-- What did you verify? Add or remove items as needed. -->
-
-- [ ] Tested locally
-- [ ] No regressions in existing functionality
-
-## Additional notes
-
-<!-- Context, constraints, screenshots — anything else relevant. -->
-
--
-
-## References
-
-<!-- Related issues, PRs, docs, or external links. -->
-
-- [Label](URL)
-```
+File: `assets/github/PULL_REQUEST_TEMPLATE.md`, installed to `.github/`.
 
 Commit: `ci: add pull request template`
 
@@ -332,62 +178,24 @@ Commit: `ci: add pull request template`
 
 ## G5 — Branch ruleset
 
-**Direct to default branch:** use the payload below without the `pull_request` rule, so only
-`deletion` and `non_fast_forward` remain, and skip the table.
+`scripts/github-ruleset.sh <owner>/<repo> <branch> [--approvals N] [--code-owner] [--direct] [--apply]`
 
-Build the payload from the solo/team answers:
+Pick the flags from the answers:
 
-| Answer | `required_approving_review_count` | `require_code_owner_review` |
-| --- | --- | --- |
-| Solo | `0` | `false` |
-| Team | the number the user gave | `true` or `false` as the user chose |
+| Answer | Flags |
+| --- | --- |
+| Direct to default branch | `--direct` (only `deletion` and `non_fast_forward`; no pull request rule) |
+| Solo | `--approvals 0` |
+| Team | `--approvals <N>`, plus `--code-owner` if the user chose CODEOWNERS review |
 
 The protected branches follow the branching strategy: `<branch>` for GitHub Flow and
 trunk-based; `<branch>` and `develop` for Gitflow (create `develop` from `<branch>` if it
-does not exist, and make one ruleset per branch, named after it).
+does not exist, and run the script once per branch).
 
-List existing rulesets first, so the step is idempotent:
-
-```bash
-gh api repos/<owner>/<repo>/rulesets --jq '.[] | {id, name, enforcement}'
-```
-
-- No ruleset named `<branch>` exists → create it with `POST`.
-- One exists → show the user the differences and update it with
-  `PUT repos/<owner>/<repo>/rulesets/<id>` using the same payload. Never create a duplicate.
-
-Show the command and payload, and **ask for confirmation before running it**:
-
-```bash
-gh api -X POST repos/<owner>/<repo>/rulesets \
-  --input - <<'EOF'
-{
-  "name": "<branch>",
-  "target": "branch",
-  "enforcement": "active",
-  "conditions": {
-    "ref_name": {
-      "include": ["refs/heads/<branch>"],
-      "exclude": []
-    }
-  },
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    {
-      "type": "pull_request",
-      "parameters": {
-        "required_approving_review_count": <N>,
-        "dismiss_stale_reviews_on_push": true,
-        "require_code_owner_review": <true|false>,
-        "require_last_push_approval": false,
-        "required_review_thread_resolution": true
-      }
-    }
-  ]
-}
-EOF
-```
+The script is idempotent: it looks for a ruleset named after the branch and creates it with
+`POST` or updates it with `PUT`, never a duplicate. Show the user its dry-run output,
+including the payload, and **ask for confirmation before `--apply`**. The templates are
+`assets/github/ruleset.json` and `ruleset.direct.json`.
 
 If the API refuses (for example rulesets on a private repo need a paid plan), skip this
 step, remove the ruleset bullets from AGENTS.md, and report it as skipped.
@@ -401,18 +209,9 @@ No file to commit — this is a GitHub-side setting. Document it in AGENTS.md (s
 
 ## G6 — Dependabot
 
-If `.github/dependabot.yml` exists, add the missing ecosystems and keep the rest.
-Otherwise create it with the stack-independent entry:
-
-```yaml
-version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-```
+File: `assets/github/dependabot.yml` (the stack-independent `github-actions` entry),
+installed to `.github/`. If the repo already has one, add the missing ecosystems and keep
+the rest.
 
 Add one entry per detected ecosystem (`gomod`, `npm`, `pip`, `cargo`, `docker`) from
 [references/stacks.md](references/stacks.md). If no stack is detected, keep only
