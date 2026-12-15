@@ -1,8 +1,9 @@
 ---
 name: project-repository-setup
 description: >
-  Full professional repository setup for a new or existing GitHub project (files only on Forgejo and other hosts), whatever
-  the language stack and license. Detects the default branch, visibility, license and
+  Full professional repository setup for a new or existing project on any Git host,
+  whatever the language stack and license. Full automation on GitHub; on Forgejo, Gitea
+  and other hosts it creates the files and gives a checklist for the host's settings. Detects the default branch, visibility, license and
   stack from the repo, then sets up the rest. Use this skill
   whenever the user starts a new project, asks to "set up a repository", "scaffold
   a project", "set up GitHub settings", or wants to establish project conventions

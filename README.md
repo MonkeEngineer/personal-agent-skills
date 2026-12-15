@@ -16,7 +16,7 @@ skills/
 
 | Skill | Description |
 | --- | --- |
-| [project-repository-setup](skills/project-repository-setup/SKILL.md) | Full professional repository setup for a new GitHub project |
+| [project-repository-setup](skills/project-repository-setup/SKILL.md) | Full professional repository setup for a new or existing project on GitHub (full setup) or on Forgejo, Gitea and other Git hosts (files and a manual settings checklist) |
 
 ## Using the skills
 
