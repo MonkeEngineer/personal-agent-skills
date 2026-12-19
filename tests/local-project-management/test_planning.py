@@ -157,6 +157,133 @@ class ValidateTests(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertEqual(result.stderr, "")
 
+    def test_quoted_scalars_empty_optionals_and_multi_item_flow_lists_valid(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "planning"
+            (root / "tasks").mkdir(parents=True)
+            (root / "README.md").write_text(
+                (ASSETS / "README.md").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (root / "tasks" / "0000-base.md").write_text(
+                "---\n"
+                "id: T-0\n"
+                "kind: task\n"
+                'title: "Fix cache: handle \\"miss\\" & #1"\n'
+                "status: done\n"
+                "created: 2026-12-19\n"
+                "updated: 2026-12-19\n"
+                "goal: 'Don''t drop: trailing:'\n"
+                'branch: ""\n'
+                "depends_on: []\n"
+                'closed_by: "PR #12"\n'
+                "---\n\n## Goal\n\nValid quoted scalars and empty optional fields.\n",
+                encoding="utf-8",
+            )
+            (root / "tasks" / "0001-second.md").write_text(
+                "---\n"
+                "id: T-1\n"
+                "kind: task\n"
+                "title: Second task\n"
+                "status: done\n"
+                "created: 2026-12-19\n"
+                "updated: 2026-12-19\n"
+                "goal: Second base task\n"
+                "---\n\n## Goal\n\nSecond task.\n",
+                encoding="utf-8",
+            )
+            (root / "tasks" / "0002-multi.md").write_text(
+                "---\n"
+                "id: T-2\n"
+                "kind: task\n"
+                "title: Multi dependency task\n"
+                "status: todo\n"
+                "created: 2026-12-19\n"
+                "updated: 2026-12-19\n"
+                "goal: Verify multi-item flow lists\n"
+                "depends_on: [T-0, T-1]\n"
+                "---\n\n## Goal\n\nDepends on both T-0 and T-1.\n",
+                encoding="utf-8",
+            )
+            result = run_cli("validate", str(root))
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(result.stderr, "")
+
+    def test_unquoted_colon_hash_and_malformed_parser_syntax_rejected(self) -> None:
+        cases = [
+            ("unquoted-colon-space", "title: Fix cache: handle miss\n", "quote"),
+            ("unquoted-trailing-colon", "title: Trailing:\n", "quote"),
+            ("unquoted-hash", "closed_by: PR #12\n", "quote"),
+            ("leading-hash", "title: #hashtag\n", "unsupported YAML"),
+            ("unclosed-quote", 'title: "unclosed\n', "unclosed double-quoted"),
+            ("bad-escape", 'title: "bad\\n"\n', "unsupported escape"),
+            ("trailing-comma", "depends_on: [T-0,]\n", "trailing comma"),
+            ("nested-list", "depends_on: [[T-0]]\n", "nested collections"),
+        ]
+        for name, bad_line, expected_msg in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp) / "planning"
+                (root / "tasks").mkdir(parents=True)
+                (root / "README.md").write_text(
+                    (ASSETS / "README.md").read_text(encoding="utf-8"),
+                    encoding="utf-8",
+                )
+                base_lines = [
+                    "---",
+                    "id: T-0",
+                    "kind: task",
+                    "title: Base" if not bad_line.startswith("title:") else bad_line.rstrip("\n"),
+                    "status: todo",
+                    "created: 2026-12-19",
+                    "updated: 2026-12-19",
+                    "goal: Test parser error",
+                ]
+                if not bad_line.startswith("title:"):
+                    base_lines.append(bad_line.rstrip("\n"))
+                base_lines.extend(["---", "", "## Goal", "", "Body."])
+                (root / "tasks" / "0000-bad.md").write_text(
+                    "\n".join(base_lines) + "\n", encoding="utf-8"
+                )
+                result = run_cli("validate", str(root))
+                self.assertNotEqual(result.returncode, 0, msg=f"Expected failure for {name}")
+                self.assertIn(expected_msg, result.stderr)
+
+    def test_reverse_supersession_and_decision_branch_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "planning"
+            (root / "decisions").mkdir(parents=True)
+            (root / "README.md").write_text(
+                (ASSETS / "README.md").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (root / "decisions" / "0000-no-link.md").write_text(
+                "---\nid: D-0\nkind: decision\ntitle: Superseded without pointer\n"
+                "status: superseded\ncreated: 2026-12-19\nupdated: 2026-12-19\n"
+                "why: Missing superseded_by\nbranch: feat/0-invalid\n---\n\n## Why\n\nBody.\n",
+                encoding="utf-8",
+            )
+            (root / "decisions" / "0001-wrong-status.md").write_text(
+                "---\nid: D-1\nkind: decision\ntitle: Wrong status for superseded_by\n"
+                "status: accepted\ncreated: 2026-12-19\nupdated: 2026-12-19\n"
+                "why: Points to D-2 without reciprocal supersedes\nsuperseded_by: D-2\n"
+                "---\n\n## Why\n\nBody.\n",
+                encoding="utf-8",
+            )
+            (root / "decisions" / "0002-target.md").write_text(
+                "---\nid: D-2\nkind: decision\ntitle: Missing supersedes list\n"
+                "status: accepted\ncreated: 2026-12-19\nupdated: 2026-12-19\n"
+                "why: Does not list D-1\n---\n\n## Why\n\nBody.\n",
+                encoding="utf-8",
+            )
+            result = run_cli("validate", str(root))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("0000-no-link.md", result.stderr)
+            self.assertIn("superseded_by", result.stderr)
+            self.assertIn("branch", result.stderr)
+            self.assertIn("0001-wrong-status.md", result.stderr)
+            self.assertIn("supersedes", result.stderr)
+
 
 class NextIdTests(unittest.TestCase):
     def test_missing_planning_folder_returns_zero(self) -> None:
@@ -183,6 +310,20 @@ class NextIdTests(unittest.TestCase):
         result = run_cli("next-id", "decision", str(root))
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         self.assertEqual(result.stdout.strip(), "0")
+
+    def test_next_id_reads_frontmatter_id_when_higher_than_filename(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "planning"
+            (root / "tasks").mkdir(parents=True)
+            (root / "tasks" / "0001-renamed.md").write_text(
+                "---\nid: T-5\nkind: task\ntitle: Renamed\nstatus: todo\n"
+                "created: 2026-12-19\nupdated: 2026-12-19\ngoal: Check frontmatter id\n"
+                "---\n\n## Goal\n\nBody.\n",
+                encoding="utf-8",
+            )
+            result = run_cli("next-id", "task", str(root))
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertEqual(result.stdout.strip(), "6")
 
 
 class ListTests(unittest.TestCase):
@@ -241,6 +382,32 @@ class ListTests(unittest.TestCase):
         next_result = run_cli("next-id", "task", cwd=fixture_parent)
         self.assertEqual(next_result.returncode, 0, msg=next_result.stderr)
         self.assertEqual(next_result.stdout.strip(), "2")
+
+    def test_list_handles_numeric_depends_on_without_crashing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "planning"
+            (root / "tasks").mkdir(parents=True)
+            (root / "tasks" / "0001-numeric-dep.md").write_text(
+                "---\nid: T-1\nkind: task\ntitle: Numeric dep\nstatus: todo\n"
+                "created: 2026-12-19\nupdated: 2026-12-19\ngoal: Test int dep\n"
+                "depends_on: [0]\n---\n\n## Goal\n\nBody.\n",
+                encoding="utf-8",
+            )
+            result = run_cli("list", str(root), "--open")
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertIn("waiting on: 0", result.stdout)
+
+    def test_list_reports_frontmatter_load_errors_and_exits_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "planning"
+            (root / "tasks").mkdir(parents=True)
+            (root / "tasks" / "0000-broken.md").write_text(
+                "---\nid: T-0\nkind: task\n",
+                encoding="utf-8",
+            )
+            result = run_cli("list", str(root), "--open")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("0000-broken.md", result.stderr)
 
 
 class StdlibOnlyTests(unittest.TestCase):

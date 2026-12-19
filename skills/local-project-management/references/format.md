@@ -79,7 +79,7 @@ To keep parsing deterministic without external YAML libraries, frontmatter uses 
 - Every line between the opening and closing `---` must be a single `key: value` pair.
 - Keys match `[a-z][a-z0-9_]*` and must not repeat within the same document.
 - Supported value forms:
-  - **Plain string:** single-line text not starting with `[`, `{`, `|`, `>`, `&`, `*`, `!`, `'`, `"`, `?`, `@`, `` ` ``, or `- `. Quote strings that contain `: ` or ` #`, or that need leading/trailing whitespace.
+  - **Plain string:** single-line text not starting with `[`, `{`, `|`, `>`, `&`, `*`, `!`, `'`, `"`, `?`, `@`, `` ` ``, `%`, `#`, or `- `. Quote strings that contain `: `, ` #`, end with `:`, or need leading/trailing whitespace.
   - **Quoted string:** single-quoted `'...'` (`''` escapes a literal `'`) or double-quoted `"..."` (`\"` and `\\` escapes), on a single line.
   - **Integer:** non-negative base-10 digits (e.g. `1`).
   - **ISO date:** `YYYY-MM-DD` representing a valid calendar date (e.g. `2026-12-19`).
@@ -121,7 +121,7 @@ A task states what the goal is. It lives in `planning/tasks/<NNNN>-<slug>.md`.
 | `depends_on` | list of task IDs | No | Tasks that must finish before this task (`[T-0, T-2]`) |
 | `implements` | list of decision IDs | No | Decisions this task implements (`[D-0]`) |
 | `branch` | string | No | Git branch name for this task (empty or omitted when working directly on the default branch) |
-| `closed_by` | string | No | Closing commit SHA or PR reference (for example `PR #12` or `a1b2c3d`) |
+| `closed_by` | string | No | Closing commit SHA or PR reference (for example `"PR #12"` or `a1b2c3d`) |
 | `issue` | string | No | Link or reference to a host issue (informational only; never synced) |
 
 ### Task statuses and lifecycle

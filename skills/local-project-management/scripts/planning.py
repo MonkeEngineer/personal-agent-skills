@@ -37,7 +37,7 @@ KIND_SPEC = {
 
 FOLDER_TO_KIND = {spec["folder"]: kind for kind, spec in KIND_SPEC.items()}
 SHARED_REQUIRED_FIELDS = ("id", "kind", "title", "status", "created", "updated")
-FORBIDDEN_PLAIN_PREFIXES = ("|", ">", "{", "&", "*", "!", "?", "@", "`", "%")
+FORBIDDEN_PLAIN_PREFIXES = ("|", ">", "{", "&", "*", "!", "?", "@", "`", "%", "#")
 
 
 @dataclass
@@ -160,6 +160,10 @@ def parse_plain_scalar(val_str: str) -> tuple[Any, str | None]:
         return None, f"unsupported YAML value syntax starting with {val_str[0]!r}"
     if val_str == "-" or val_str.startswith("- "):
         return None, "block list syntax is not allowed (use flow list [...])"
+    if ": " in val_str or ":\t" in val_str or val_str.endswith(":"):
+        return None, "unquoted string containing ': ' or ending with ':' must be quoted"
+    if " #" in val_str or "\t#" in val_str:
+        return None, "unquoted string containing ' #' must be quoted"
     if INT_RE.fullmatch(val_str):
         return int(val_str), None
     return val_str, None
@@ -259,25 +263,6 @@ def parse_frontmatter(
             return parse_frontmatter_stream(fh, display_path, include_body=include_body)
     except OSError as exc:
         return {}, [], [f"{display_path}: cannot read file: {exc}"]
-
-
-def read_frontmatter_id(path: pathlib.Path, expected_prefix: str) -> int | None:
-    try:
-        with path.open(encoding="utf-8") as fh:
-            if fh.readline().rstrip("\r\n") != "---":
-                return None
-            for raw_line in fh:
-                line = raw_line.rstrip("\r\n")
-                if line == "---":
-                    return None
-                if line.startswith("id:"):
-                    val, err = parse_value(line[3:].strip())
-                    if err:
-                        return None
-                    return parse_doc_id(val, expected_prefix)
-    except OSError:
-        return None
-    return None
 
 
 def has_nonempty_section(body_lines: list[str], heading: str) -> bool:
@@ -646,7 +631,10 @@ def cmd_next_id(kind: str, root: pathlib.Path) -> int:
                 if fname_match:
                     num = int(fname_match.group(1))
                     max_num = num if max_num is None else max(max_num, num)
-                id_num = read_frontmatter_id(pathlib.Path(entry.path), prefix)
+                fields, _, _ = parse_frontmatter(
+                    pathlib.Path(entry.path), entry.name, include_body=False
+                )
+                id_num = parse_doc_id(fields.get("id"), prefix)
                 if id_num is not None:
                     max_num = id_num if max_num is None else max(max_num, id_num)
     except (FileNotFoundError, NotADirectoryError):
@@ -674,7 +662,11 @@ def cmd_list(root: pathlib.Path, open_only: bool) -> int:
         print(f"{root}: planning directory not found", file=sys.stderr)
         return 1
 
-    docs, _ = load_documents(root, include_body=False)
+    docs, load_errors = load_documents(root, include_body=False)
+    if load_errors:
+        for err in load_errors:
+            print(err, file=sys.stderr)
+        return 1
     tasks: list[Document] = []
     decisions: list[Document] = []
 
@@ -743,7 +735,10 @@ def cmd_list(root: pathlib.Path, open_only: bool) -> int:
         sections.append(
             (
                 "Blocked",
-                [format_doc_line(d, f"waiting on: {', '.join(unmet)}") for d, unmet in blocked],
+                [
+                    format_doc_line(d, f"waiting on: {', '.join(str(u) for u in unmet)}")
+                    for d, unmet in blocked
+                ],
             )
         )
     if closed_tasks:
