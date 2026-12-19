@@ -65,8 +65,9 @@ For security vulnerabilities, do not open a public issue — follow [SECURITY.md
 
 ## Pull requests
 
-Use `.github/PULL_REQUEST_TEMPLATE.md`. Sections: summary, related issue (`Closes #`),
-testing checklist, additional notes, references.
+Use `.github/PULL_REQUEST_TEMPLATE.md`. Sections: summary, related task and issue
+(`Task: T-`, plus `Closes #` only when a linked host issue exists), testing checklist,
+additional notes, references.
 
 ## Security wording
 

@@ -55,7 +55,8 @@ default branch, visibility and license, and what to do if the user lacks admin r
 
 | What | How |
 | --- | --- |
-| Existing files | Check for README, LICENSE, .gitignore, AGENTS.md, .editorconfig and the host's config folder (`.github/`, `.forgejo/`). Extend what exists. |
+| Existing files | Check for README, LICENSE, .gitignore, AGENTS.md, .editorconfig, `planning/`, and the host's config folder (`.github/`, `.forgejo/`). Extend what exists without overwriting existing files. |
+| Planning skill | Check whether the `local-project-management` skill is available in your skill list (delegate by skill name — never look up another skill by sibling path). If available, use its `next-id task` command against `planning/` to determine the setup task number `<n>` (`0` when `planning/` or `planning/tasks/` does not exist yet). If unavailable, note that `planning/` and the setup task will be skipped, and use `0` for the setup branch number. |
 | License | Read the LICENSE file and identify the SPDX ID from its text. If no LICENSE exists, or the ID is unclear, ask. |
 | Stack | Look for the marker files listed in [references/stacks.md](references/stacks.md) (`go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Dockerfile`, …). If there are none, check `.gitignore` for a language template (see "Weak hints" in that file). A weak hint is not a detection: ask the user to confirm it. |
 | Name, description | From the README title, the repo description or the manifest. |
@@ -135,9 +136,21 @@ If pull requests are squash-merged, the commit title comes from the PR title, so
 - Direct to default branch: This project is solo and private, so commits go directly to `<branch>`. There are no pull requests.
 - Other: describe the user's strategy in one or two sentences.
 
-By convention, branch names follow the format `<type>/<issue-number>-<short-description>`.
-Example: `feat/12-recurring-event-checklist`.
+By convention, branch names follow the format `<type>/<task-number>-<short-description>`,
+where `<task-number>` is the bare number from a local task ID (for example,
+`feat/12-recurring-event-checklist` for task `T-12`).
+<If local-project-management is not available: use `<type>/<issue-number>-<short-description>` instead.>
 <Gitflow only: also list `release/<version>` and `hotfix/<version>`.>
+
+<If local-project-management is available, include this section (omit it when the skill is unavailable):>
+## Planning
+
+By convention, project tasks and decisions live in `planning/` (`planning/tasks/` and
+`planning/decisions/`) following version 1 of the
+[planning folder specification](https://github.com/MonkeEngineer/personal-agent-skills/blob/main/skills/local-project-management/references/format.md).
+Nothing validates `planning/` automatically yet. To create a task, use the
+`local-project-management` skill (or add a file in `planning/tasks/` with the next `T-<n>`
+ID and a one-line `goal`).
 
 <platform sections: ruleset or branch protection, issues, pull requests; see the platform file>
 
@@ -293,13 +306,54 @@ Commit each accepted extra separately, with a `docs:` or `ci:` Conventional Comm
 
 ---
 
+## Step 7 — Planning folder and setup task
+
+Check whether the `local-project-management` skill is available (by skill name; never read
+another skill's files by sibling path, and never write `planning/` from a copy of the
+format).
+
+- **If `local-project-management` is not available:** skip `planning/` and the setup task,
+  leave out the "Planning" section and local-task branch wording from `AGENTS.md`, and list
+  the skip with its reason in the final report.
+- **If `local-project-management` is available:** run this step on every host (GitHub,
+  Forgejo, Gitea, or others) as the last commit before delivery:
+  1. Follow `local-project-management`'s **Start a planning folder** operation. If
+     `planning/` already exists, leave all existing files untouched.
+  2. Using the setup task number `<n>` obtained during Inspect (`0` in a fresh folder, or
+     the number `next-id task` returned when `planning/` already existed), create task
+     `T-<n>` at `planning/tasks/<NNNN>-project-repository-setup.md` with:
+     - `title`: `Project repository setup`
+     - `status`: `done`
+     - `goal`: `Repository conventions, settings, and project files are in place`
+     - `branch`: `chore/<n>-project-repo-setup` — leave `branch` empty or omitted under
+       **Direct to default branch**
+     - `closed_by`: leave empty or omitted (the pull request does not exist yet when this
+       commit is written; record it later with an ordinary update)
+     - Body: `## Goal` stating the desired outcome and how completion is recognised,
+       followed by the setup checklist and the final report (`Created`, `Skipped`,
+       `Follow-ups`, and `Delivery` noting that the branch will be pushed)
+  3. Do not record setup choices (such as license, branching strategy, or indent size) as
+     decision documents.
+  4. Validate `planning/` using `local-project-management`'s **Validate** operation and fix
+     any reported issue before committing.
+  5. Commit:
+     ```
+     docs: add planning folder and setup task T-<n>
+     ```
+
+---
+
 ## Putting it all together
 
-1. Create a setup branch: `chore/0-project-repo-setup`. For **Direct to default branch**,
-   skip the branch and commit on `<branch>` instead.
+1. Determine the setup task number `<n>` during Inspect (`next-id task` via
+   `local-project-management`, or `0` if `planning/` does not exist or the skill is
+   unavailable). Create the setup branch: `chore/<n>-project-repo-setup`. For
+   **Direct to default branch**, skip the branch and commit on `<branch>` instead.
 2. Work through Steps 1–5 in order, committing each piece separately as shown
 3. Offer the optional extras from Step 6
-4. Deliver as described in the platform file's "Delivery" section
+4. Run Step 7 to write `planning/` and the setup task `T-<n>` as the last commit before
+   delivery (or skip if `local-project-management` is unavailable)
+5. Deliver as described in the platform file's "Delivery" section
 
 ## Final report
 
@@ -309,9 +363,11 @@ Finish with a checklist, for example:
 ### Created
 - [x] AGENTS.md, CLAUDE.md
 - [x] ...
+- [x] planning/ folder and setup task T-<n>
 <platform file's "Final report items">
 ### Skipped
 - [ ] Stack-specific .editorconfig and Dependabot entries — no stack chosen yet
+- [ ] planning/ folder and setup task — local-project-management skill not installed (only when unavailable)
 ### Follow-ups
 - [ ] Add required status checks once CI exists
 ### Delivery
