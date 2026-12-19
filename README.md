@@ -16,6 +16,7 @@ skills/
 
 | Skill | Description |
 | --- | --- |
+| [local-project-management](skills/local-project-management/SKILL.md) | Manage repository-local tasks and decisions in a versioned `planning/` folder with frontmatter validation, sequential numbering, and next-task listing |
 | [project-repository-setup](skills/project-repository-setup/SKILL.md) | Full professional repository setup for a new or existing project on GitHub (full setup) or on Forgejo, Gitea and other Git hosts (files and a manual settings checklist) |
 
 ## Using the skills
@@ -39,6 +40,26 @@ ln -s "$PWD/skills/project-repository-setup" ~/.claude/skills/
 Inside this repository, `.claude/skills` links to `skills/`, so Claude Code picks up
 every skill automatically.
 
+### Antigravity CLI
+
+Install or update the plugin directly from GitHub with the Antigravity CLI (`agy`):
+
+```bash
+agy plugin install https://github.com/MonkeEngineer/personal-agent-skills
+```
+
+Or from a local clone (run `git pull` before re-running to update):
+
+```bash
+agy plugin install .
+```
+
+Verify it is installed and both skills are loaded:
+
+```bash
+agy plugin list
+```
+
 ### Other agents
 
 Any agent that supports the `SKILL.md` format can load these folders. For example,
@@ -52,8 +73,9 @@ npx skills add MonkeEngineer/personal-agent-skills
 ## Adding a skill
 
 1. Create `skills/<skill-name>/SKILL.md` with `name` (matching the folder) and `description`.
-2. Add the folder to the `skills` list in `.claude-plugin/marketplace.json`.
-3. Add a row to the table above.
+2. Add the folder to the `skills` list in `.claude-plugin/marketplace.json` (Antigravity auto-discovers `skills/*/SKILL.md` from `.antigravity-plugin/plugin.json`).
+3. Bump `version` in both `.claude-plugin/marketplace.json` and `.antigravity-plugin/plugin.json`.
+4. Add a row to the table above.
 
 ## License
 
