@@ -14,6 +14,8 @@ personal-agent-skills: A collection of personal agent skills.
   the skill folder.
 - `.claude-plugin/marketplace.json`: Claude Code plugin marketplace manifest. Every skill
   folder must be listed in `plugins[0].skills`.
+- `.antigravity-plugin/plugin.json`: Antigravity plugin manifest (auto-discovers
+  `skills/*/SKILL.md`). Keep `version` in sync with `.claude-plugin/marketplace.json`.
 - `.claude/skills`: symlink to `skills/` so Claude Code loads the skills inside this repo.
 - `README.md`: keep the skills table in sync when adding, renaming or removing a skill.
 - `tests/<skill-name>/`: unit tests and fixtures for skill scripts. Run the `local-project-management` tests with `python3 -m unittest discover -s tests/local-project-management`.

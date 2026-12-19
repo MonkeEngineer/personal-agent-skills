@@ -40,6 +40,20 @@ ln -s "$PWD/skills/project-repository-setup" ~/.claude/skills/
 Inside this repository, `.claude/skills` links to `skills/`, so Claude Code picks up
 every skill automatically.
 
+### Antigravity
+
+Install or update the plugin directly from GitHub:
+
+```bash
+agy plugin install https://github.com/MonkeEngineer/personal-agent-skills
+```
+
+Or from a local clone:
+
+```bash
+agy plugin install .
+```
+
 ### Other agents
 
 Any agent that supports the `SKILL.md` format can load these folders. For example,

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "personal-agent-skills",
+  "displayName": "Personal Agent Skills",
+  "version": "0.4.0",
+  "description": "A collection of personal agent skills",
+  "author": {
+    "name": "MonkeEngineer"
+  },
+  "homepage": "https://github.com/MonkeEngineer/personal-agent-skills",
+  "repository": "https://github.com/MonkeEngineer/personal-agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "project-setup",
+    "project-management"
+  ]
+}
