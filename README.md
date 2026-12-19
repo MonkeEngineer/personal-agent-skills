@@ -16,6 +16,7 @@ skills/
 
 | Skill | Description |
 | --- | --- |
+| [local-project-management](skills/local-project-management/SKILL.md) | Manage repository-local tasks and decisions in a versioned `planning/` folder with frontmatter validation, sequential numbering, and next-task listing |
 | [project-repository-setup](skills/project-repository-setup/SKILL.md) | Full professional repository setup for a new or existing project on GitHub (full setup) or on Forgejo, Gitea and other Git hosts (files and a manual settings checklist) |
 
 ## Using the skills

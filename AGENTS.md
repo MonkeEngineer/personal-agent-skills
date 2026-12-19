@@ -16,6 +16,7 @@ personal-agent-skills: A collection of personal agent skills.
   folder must be listed in `plugins[0].skills`.
 - `.claude/skills`: symlink to `skills/` so Claude Code loads the skills inside this repo.
 - `README.md`: keep the skills table in sync when adding, renaming or removing a skill.
+- `tests/<skill-name>/`: unit tests and fixtures for skill scripts. Run the `local-project-management` tests with `python3 -m unittest discover -s tests/local-project-management`.
 
 ## Conventional commits
 

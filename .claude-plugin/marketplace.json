@@ -14,7 +14,8 @@
       "source": "./",
       "strict": false,
       "skills": [
-        "./skills/project-repository-setup"
+        "./skills/project-repository-setup",
+        "./skills/local-project-management"
       ]
     }
   ]
