@@ -68,6 +68,7 @@ For security vulnerabilities, do not open a public issue — follow [SECURITY.md
 Use `.github/PULL_REQUEST_TEMPLATE.md`. Sections: summary, related task and issue
 (`Task: T-`, plus `Closes #` only when a linked host issue exists), testing checklist,
 additional notes, references.
+<If local-project-management is not available: describe only `related issue (Closes #)` instead of `Task: T-`.>
 
 ## Security wording
 
@@ -172,6 +173,9 @@ ci: add issue template config to disable blank issues
 Skip this step for **Direct to default branch**: there are no pull requests.
 
 File: `assets/github/PULL_REQUEST_TEMPLATE.md`, installed to `.github/`.
+If `local-project-management` is not available, replace the `## Related task and issue`
+section in the copied `.github/PULL_REQUEST_TEMPLATE.md` with `## Related issue` and
+`Closes #` only (removing `Task: T-`).
 
 Commit: `ci: add pull request template`
 
